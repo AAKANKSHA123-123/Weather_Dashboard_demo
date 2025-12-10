@@ -201,6 +201,14 @@
 
 .forecast-icon {
   font-size: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.forecast-icon img {
+  width: 48px;
+  height: 48px;
 }
 
 .forecast-day {
@@ -218,6 +226,21 @@
   margin: 0;
   font-weight: 600;
   color: #0f172a;
+}
+
+.forecast-feedback {
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px dashed #cbd5f5;
+  background: #f8fafc;
+  color: #475569;
+  text-align: center;
+}
+
+.forecast-error {
+  border-color: #fecdd3;
+  background: #fef2f2;
+  color: #b91c1c;
 }
 
 @media (max-width: 640px) {

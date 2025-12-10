@@ -1,5 +1,32 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
+
+const API_BASE_URL =
+  import.meta.env.VITE_WEATHER_API_BASE_URL || 'http://localhost:4000'
+
+const ICON_BASE_URL = 'https://openweathermap.org/img/wn/'
+const displayDateFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+})
+
+const formatDateLabel = (timestamp, fallback = 'Upcoming') => {
+  if (!timestamp) return fallback
+  try {
+    return displayDateFormatter.format(new Date(timestamp))
+  } catch (error) {
+    return fallback
+  }
+}
+
+const formatTemperatureLabel = (value) => {
+  if (typeof value !== 'number' || Number.isNaN(value)) {
+    return '—'
+  }
+
+  return `${Math.round(value)}°`
+}
 
 const CURRENT_WEATHER = {
   temperature: 72,
@@ -18,17 +45,12 @@ const HIGHLIGHTS = [
   { label: 'Sunset', value: '8:42 PM', caption: 'Plenty of daylight' },
 ]
 
-const FORECAST = [
-  { day: 'Today', condition: 'Sunny breaks', high: 74, low: 61, icon: '☀️' },
-  { day: 'Thu', condition: 'Partly cloudy', high: 70, low: 58, icon: '🌤️' },
-  { day: 'Fri', condition: 'Passing showers', high: 67, low: 55, icon: '🌧️' },
-  { day: 'Sat', condition: 'Clearing skies', high: 71, low: 57, icon: '⛅️' },
-  { day: 'Sun', condition: 'Bright & warm', high: 76, low: 60, icon: '☀️' },
-]
-
 function App() {
   const [cityInput, setCityInput] = useState('')
   const [activeCity, setActiveCity] = useState('Seattle')
+  const [forecastDays, setForecastDays] = useState([])
+  const [isLoadingForecast, setIsLoadingForecast] = useState(false)
+  const [forecastError, setForecastError] = useState('')
 
   const handleSearch = (event) => {
     event.preventDefault()
@@ -39,6 +61,42 @@ function App() {
     setActiveCity(trimmed)
     setCityInput('')
   }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const fetchForecast = async () => {
+      setIsLoadingForecast(true)
+      setForecastError('')
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/forecast?city=${encodeURIComponent(activeCity)}`,
+          { signal: controller.signal }
+        )
+        const payload = await response.json().catch(() => ({}))
+
+        if (!response.ok) {
+          const message =
+            payload?.error || `Unable to load forecast for ${activeCity}`
+          throw new Error(message)
+        }
+
+        setForecastDays(payload?.days ?? [])
+      } catch (error) {
+        if (error.name === 'AbortError') return
+        console.error('[weather-app] Forecast fetch failed:', error)
+        setForecastError(
+          error?.message || 'Unexpected error fetching forecast data'
+        )
+        setForecastDays([])
+      } finally {
+        setIsLoadingForecast(false)
+      }
+    }
+
+    fetchForecast()
+
+    return () => controller.abort()
+  }, [activeCity])
 
   return (
     <div className="app-shell">
@@ -99,24 +157,63 @@ function App() {
           <h2>5-day outlook</h2>
           <p className="muted">Updated moments ago</p>
         </div>
-        <div className="forecast-grid">
-          {FORECAST.map((day) => (
-            <article key={day.day} className="forecast-card">
-              <span
-                className="forecast-icon"
-                role="img"
-                aria-label={day.condition}
-              >
-                {day.icon}
-              </span>
-              <p className="forecast-day">{day.day}</p>
-              <p className="forecast-detail">{day.condition}</p>
-              <p className="forecast-temps">
-                {day.high}° / <span className="muted">{day.low}°</span>
-              </p>
-            </article>
-          ))}
-        </div>
+        {isLoadingForecast ? (
+          <p className="forecast-feedback" aria-live="polite">
+            Loading forecast...
+          </p>
+        ) : forecastError ? (
+          <p className="forecast-feedback forecast-error" role="alert">
+            {forecastError}
+          </p>
+        ) : forecastDays.length ? (
+          <div className="forecast-grid">
+            {forecastDays.map((day, index) => {
+              const key = day.timestamp || day.dateLabel || index
+              const dayLabel = formatDateLabel(
+                day.timestamp,
+                day.dateLabel || 'Upcoming'
+              )
+              const iconUrl = day.icon
+                ? `${ICON_BASE_URL}${day.icon}@2x.png`
+                : null
+              const highLabel = formatTemperatureLabel(
+                day?.temperature?.max ?? day?.temperature?.current
+              )
+              const lowLabel = formatTemperatureLabel(
+                day?.temperature?.min ?? day?.temperature?.current
+              )
+
+              return (
+                <article key={key} className="forecast-card">
+                  <div className="forecast-icon">
+                    {iconUrl ? (
+                      <img
+                        src={iconUrl}
+                        alt={day?.condition || 'Forecast icon'}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span role="img" aria-label="Weather details unavailable">
+                        ☁️
+                      </span>
+                    )}
+                  </div>
+                  <p className="forecast-day">{dayLabel}</p>
+                  <p className="forecast-detail">
+                    {day?.condition || 'Details unavailable'}
+                  </p>
+                  <p className="forecast-temps">
+                    {highLabel} / <span className="muted">{lowLabel}</span>
+                  </p>
+                </article>
+              )
+            })}
+          </div>
+        ) : (
+          <p className="forecast-feedback">
+            Forecast data is not available for this city yet. Try another search.
+          </p>
+        )}
       </section>
     </div>
   )
