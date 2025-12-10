@@ -1,16 +1,61 @@
-# React + Vite
+# Weather Dashboard
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A modern, beautiful weather dashboard built with React and Vite that displays current weather conditions and a 5-day forecast.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- **Current Weather Display**: View current temperature, feels-like temperature, and weather conditions
+- **5-Day Forecast**: See a 5-day weather forecast with dates, weather icons, temperatures (high/low), and conditions
+- **City Search**: Search for weather by city name
+- **Today's Highlights**: Quick stats including humidity, wind, UV index, visibility, sunrise, and sunset
+- **Real-time Data**: Fetches live weather data from OpenWeatherMap API
 
-## React Compiler
+## Prerequisites
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Node.js (v16 or higher)
+- OpenWeatherMap API key ([Get one here](https://openweathermap.org/api))
 
-## Expanding the ESLint configuration
+## Setup
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+1. Install dependencies:
+```bash
+npm install
+```
+
+2. Create a `.env` file in the WeatherDashboard directory:
+```bash
+cp .env.example .env
+```
+
+3. Add your OpenWeatherMap API key to the `.env` file:
+```
+OPENWEATHERMAP_API_KEY=your_api_key_here
+PORT=4000
+```
+
+## Running the Application
+
+1. Start the backend server:
+```bash
+npm run server
+```
+
+2. In a separate terminal, start the frontend development server:
+```bash
+npm run dev
+```
+
+3. Open your browser to `http://localhost:5173`
+
+## API Endpoints
+
+- `GET /weather?city={cityName}` - Fetch current weather for a city
+- `GET /forecast?city={cityName}` - Fetch 5-day forecast for a city
+- `GET /health` - Health check endpoint
+
+## Technologies Used
+
+- **Frontend**: React 19, Vite
+- **Backend**: Express.js, Node.js
+- **API**: OpenWeatherMap API
+- **Styling**: Custom CSS with modern design patterns

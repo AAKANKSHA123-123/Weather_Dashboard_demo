@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
 
 const CURRENT_WEATHER = {
@@ -18,17 +18,42 @@ const HIGHLIGHTS = [
   { label: 'Sunset', value: '8:42 PM', caption: 'Plenty of daylight' },
 ]
 
-const FORECAST = [
-  { day: 'Today', condition: 'Sunny breaks', high: 74, low: 61, icon: '☀️' },
-  { day: 'Thu', condition: 'Partly cloudy', high: 70, low: 58, icon: '🌤️' },
-  { day: 'Fri', condition: 'Passing showers', high: 67, low: 55, icon: '🌧️' },
-  { day: 'Sat', condition: 'Clearing skies', high: 71, low: 57, icon: '⛅️' },
-  { day: 'Sun', condition: 'Bright & warm', high: 76, low: 60, icon: '☀️' },
-]
+const API_BASE_URL = 'http://localhost:4000'
 
 function App() {
   const [cityInput, setCityInput] = useState('')
   const [activeCity, setActiveCity] = useState('Seattle')
+  const [forecast, setForecast] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    const fetchForecast = async () => {
+      setLoading(true)
+      setError(null)
+
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/forecast?city=${encodeURIComponent(activeCity)}`
+        )
+
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to fetch forecast')
+        }
+
+        const data = await response.json()
+        setForecast(data.forecast || [])
+      } catch (err) {
+        setError(err.message)
+        console.error('Error fetching forecast:', err)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchForecast()
+  }, [activeCity])
 
   const handleSearch = (event) => {
     event.preventDefault()
@@ -38,6 +63,25 @@ function App() {
 
     setActiveCity(trimmed)
     setCityInput('')
+  }
+
+  const formatDate = (dateString) => {
+    const date = new Date(dateString)
+    const today = new Date()
+    const tomorrow = new Date(today)
+    tomorrow.setDate(tomorrow.getDate() + 1)
+
+    if (date.toDateString() === today.toDateString()) {
+      return 'Today'
+    } else if (date.toDateString() === tomorrow.toDateString()) {
+      return 'Tomorrow'
+    } else {
+      return date.toLocaleDateString('en-US', { weekday: 'short' })
+    }
+  }
+
+  const getWeatherIconUrl = (iconCode) => {
+    return `https://openweathermap.org/img/wn/${iconCode}@2x.png`
   }
 
   return (
@@ -97,26 +141,32 @@ function App() {
       <section className="forecast">
         <div className="section-heading">
           <h2>5-day outlook</h2>
-          <p className="muted">Updated moments ago</p>
+          <p className="muted">
+            {loading ? 'Loading...' : error ? 'Failed to load' : 'Updated moments ago'}
+          </p>
         </div>
-        <div className="forecast-grid">
-          {FORECAST.map((day) => (
-            <article key={day.day} className="forecast-card">
-              <span
-                className="forecast-icon"
-                role="img"
-                aria-label={day.condition}
-              >
-                {day.icon}
-              </span>
-              <p className="forecast-day">{day.day}</p>
-              <p className="forecast-detail">{day.condition}</p>
-              <p className="forecast-temps">
-                {day.high}° / <span className="muted">{day.low}°</span>
-              </p>
-            </article>
-          ))}
-        </div>
+        {error ? (
+          <div className="error-message">
+            <p>⚠️ {error}</p>
+          </div>
+        ) : (
+          <div className="forecast-grid">
+            {forecast.map((day) => (
+              <article key={day.date} className="forecast-card">
+                <img
+                  className="forecast-icon"
+                  src={getWeatherIconUrl(day.icon)}
+                  alt={day.condition}
+                />
+                <p className="forecast-day">{formatDate(day.date)}</p>
+                <p className="forecast-detail">{day.condition}</p>
+                <p className="forecast-temps">
+                  {day.temperature.high}° / <span className="muted">{day.temperature.low}°</span>
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   )
