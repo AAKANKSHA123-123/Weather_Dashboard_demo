@@ -200,7 +200,9 @@
 }
 
 .forecast-icon {
-  font-size: 1.5rem;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
 }
 
 .forecast-day {

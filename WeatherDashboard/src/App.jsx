@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
+
+const API_BASE_URL = 'http://localhost:4000'
 
 const CURRENT_WEATHER = {
   temperature: 72,
@@ -18,17 +20,59 @@ const HIGHLIGHTS = [
   { label: 'Sunset', value: '8:42 PM', caption: 'Plenty of daylight' },
 ]
 
-const FORECAST = [
-  { day: 'Today', condition: 'Sunny breaks', high: 74, low: 61, icon: '☀️' },
-  { day: 'Thu', condition: 'Partly cloudy', high: 70, low: 58, icon: '🌤️' },
-  { day: 'Fri', condition: 'Passing showers', high: 67, low: 55, icon: '🌧️' },
-  { day: 'Sat', condition: 'Clearing skies', high: 71, low: 57, icon: '⛅️' },
-  { day: 'Sun', condition: 'Bright & warm', high: 76, low: 60, icon: '☀️' },
-]
-
 function App() {
   const [cityInput, setCityInput] = useState('')
   const [activeCity, setActiveCity] = useState('Seattle')
+  const [forecast, setForecast] = useState(null)
+  const [forecastLoading, setForecastLoading] = useState(false)
+  const [forecastError, setForecastError] = useState(null)
+
+  const formatDate = (dateString) => {
+    const date = new Date(dateString)
+    const today = new Date()
+    const tomorrow = new Date(today)
+    tomorrow.setDate(tomorrow.getDate() + 1)
+
+    // Check if it's today
+    if (date.toDateString() === today.toDateString()) {
+      return 'Today'
+    }
+    // Check if it's tomorrow
+    if (date.toDateString() === tomorrow.toDateString()) {
+      return 'Tomorrow'
+    }
+    // Otherwise return day name
+    return date.toLocaleDateString('en-US', { weekday: 'short' })
+  }
+
+  const fetchForecast = async (city) => {
+    setForecastLoading(true)
+    setForecastError(null)
+    
+    try {
+      const response = await fetch(`${API_BASE_URL}/forecast?city=${encodeURIComponent(city)}`)
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(errorData.error || 'Failed to fetch forecast')
+      }
+      
+      const data = await response.json()
+      setForecast(data)
+    } catch (error) {
+      console.error('Error fetching forecast:', error)
+      setForecastError(error.message)
+      setForecast(null)
+    } finally {
+      setForecastLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (activeCity) {
+      fetchForecast(activeCity)
+    }
+  }, [activeCity])
 
   const handleSearch = (event) => {
     event.preventDefault()
@@ -97,26 +141,51 @@ function App() {
       <section className="forecast">
         <div className="section-heading">
           <h2>5-day outlook</h2>
-          <p className="muted">Updated moments ago</p>
+          <p className="muted">
+            {forecastLoading
+              ? 'Loading...'
+              : forecastError
+              ? 'Unable to load forecast'
+              : forecast?.fetchedAt
+              ? `Updated ${new Date(forecast.fetchedAt).toLocaleTimeString()}`
+              : 'Updated moments ago'}
+          </p>
         </div>
-        <div className="forecast-grid">
-          {FORECAST.map((day) => (
-            <article key={day.day} className="forecast-card">
-              <span
-                className="forecast-icon"
-                role="img"
-                aria-label={day.condition}
-              >
-                {day.icon}
-              </span>
-              <p className="forecast-day">{day.day}</p>
-              <p className="forecast-detail">{day.condition}</p>
-              <p className="forecast-temps">
-                {day.high}° / <span className="muted">{day.low}°</span>
-              </p>
+        {forecastLoading && (
+          <div className="forecast-grid">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <article key={i} className="forecast-card">
+                <p className="muted">Loading...</p>
+              </article>
+            ))}
+          </div>
+        )}
+        {forecastError && !forecastLoading && (
+          <div className="forecast-grid">
+            <article className="forecast-card">
+              <p className="muted">{forecastError}</p>
             </article>
-          ))}
-        </div>
+          </div>
+        )}
+        {forecast && !forecastLoading && !forecastError && (
+          <div className="forecast-grid">
+            {forecast.forecasts?.map((day, index) => (
+              <article key={day.dateKey || index} className="forecast-card">
+                <img
+                  src={`https://openweathermap.org/img/wn/${day.icon}@2x.png`}
+                  alt={day.condition}
+                  className="forecast-icon"
+                />
+                <p className="forecast-day">{formatDate(day.date)}</p>
+                <p className="forecast-detail">{day.condition}</p>
+                <p className="forecast-temps">
+                  {Math.round(day.temperature.max)}° /{' '}
+                  <span className="muted">{Math.round(day.temperature.min)}°</span>
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   )
